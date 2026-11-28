@@ -1,7 +1,7 @@
 // Standalone backend for the Winter 2027 Confident Young Voices program.
 const SPREADSHEET_ID = '19L0xqKrID-kqNvpYilajRE7Q3ue4msjJi1jsPxrTdJQ';
 const PROGRAM_CODE = 'winter_2027_confident_young_voices';
-const SCRIPT_VERSION = '2026-11-28-voices-1';
+const SCRIPT_VERSION = '2026-11-28-voices-3';
 const PRODUCT_HEADERS = ['programCode','itemCode','itemName','startDate','endDate','startTime','endTime','priceCents','taxRatePercent','active','capacity'];
 const ATTEMPT_HEADERS = ['createdAt','updatedAt','programCode','orderId','stripeSessionId','stripeMode','status','selectedItemCodes','selectedItemNames','subtotalCents','taxCents','expectedAmountCents','studentName','studentGrade','parentName','parentEmail','phone','lastError'];
 const REGISTRATION_HEADERS = ATTEMPT_HEADERS.concat(['paidAt','stripePaymentIntentId','stripePaymentStatus','registrationStatus']);
@@ -36,8 +36,8 @@ function setupPeriodWorkbook() {
   });
   const products = book.getSheetByName('Products');
   if (products.getLastRow() === 1) products.getRange(2,1,2,PRODUCT_HEADERS.length).setValues([
-    [PROGRAM_CODE,'VOICES_MONDAY','Confident Young Voices — Monday','2027-01-25','2027-04-12','16:00','17:30',39500,0,true,20],
-    [PROGRAM_CODE,'VOICES_WEDNESDAY','Confident Young Voices — Wednesday','2027-01-27','2027-04-07','16:00','17:30',39500,0,true,20]
+    [PROGRAM_CODE,'VOICES_MONDAY','Confident Young Voices — Monday','2027-01-25','2027-04-12','16:00','17:30',39500,13,true,20],
+    [PROGRAM_CODE,'VOICES_WEDNESDAY','Confident Young Voices — Wednesday','2027-01-27','2027-04-07','16:00','17:30',39500,13,true,20]
   ]);
   return 'Workbook ready. Existing products and registrations were preserved.';
 }
@@ -61,7 +61,7 @@ function record_(row,headers) { const o = {}; headers.forEach(function(h,i){o[h]
 function rows_(sheet,headers) { if (sheet.getLastRow() < 2) return []; return sheet.getRange(2,1,sheet.getLastRow()-1,headers.length).getValues().map(function(row,i){const r=record_(row,headers);r._row=i+2;return r;}); }
 function write_(sheet,headers,row,number) { const values = headers.map(function(h){return safe_(row[h]);}); if (number) sheet.getRange(number,1,1,headers.length).setValues([values]); else sheet.appendRow(values); }
 function withLock_(fn) { const lock=LockService.getScriptLock(); lock.waitLock(30000); try { return fn(); } finally { lock.releaseLock(); } }
-function allowedUrl_(url) { const s=String(url || ''); if (!/^https:\/\/(sparkpreneurs\.ca|www\.sparkpreneurs\.ca)\/programs\/confident-young-voices\/(?:\?[^#\s]*)?$/.test(s)) fail_('Invalid return address.'); return s; }
+function allowedUrl_(url) { const s=String(url || ''); if (!/^https:\/\/(sparkpreneurs\.ca|www\.sparkpreneurs\.ca)\/programs\/confident-young-voices\/(?:\?[^#\s]*)?$/.test(s) && !(mode_()==='test' && /^http:\/\/localhost:8765\/programs\/confident-young-voices\/(?:\?[^#\s]*)?$/.test(s))) fail_('Invalid return address.'); return s; }
 function createCheckoutSession_(data) {
   return withLock_(function() {
     const codes=data.selectedItemCodes;
@@ -71,7 +71,7 @@ function createCheckoutSession_(data) {
     const items=rows_(sheet_('Products'),PRODUCT_HEADERS).filter(function(p){return p.programCode===PROGRAM_CODE && p.itemCode===codes[0] && (p.active===true || String(p.active).toLowerCase()==='true');});
     if (items.length!==1) fail_('This class is not available.');
     const item=items[0], price=Number(item.priceCents), tax=Number(item.taxRatePercent), capacity=Number(item.capacity);
-    if (!Number.isInteger(price) || price!==39500 || tax!==0 || !Number.isInteger(capacity) || capacity<0) throw new Error('Check trusted product configuration.');
+    if (!Number.isInteger(price) || price!==39500 || tax!==13 || !Number.isInteger(capacity) || capacity<0) throw new Error('Check trusted product configuration.');
     const attempts=sheet_('Checkout Attempts'), existing=rows_(attempts,ATTEMPT_HEADERS);
     // Unresolved checkout holds are conservative: release only after confirming expiry with Stripe.
     let held=0;
@@ -85,10 +85,12 @@ function createCheckoutSession_(data) {
     });
     if (held>=capacity) fail_('This class is full. Please contact the studio.');
     const today=Utilities.formatDate(new Date(),'America/Toronto','yyyy-MM-dd');
-    const total=today<=EARLY_END ? 36500 : price;
+    const subtotal=today<=EARLY_END ? 36500 : price;
+    const taxCents=Math.round(subtotal * tax / 100);
+    const total=subtotal+taxCents;
     if (!Number.isInteger(data.displayedAmountCents) || data.displayedAmountCents!==total) fail_('The displayed price has changed. Please refresh and try again.');
     const success=allowedUrl_(data.successUrl), cancel=allowedUrl_(data.cancelUrl), now=new Date().toISOString(), order=Utilities.getUuid(), config=stripeConfig_();
-    const attempt={createdAt:now,updatedAt:now,programCode:PROGRAM_CODE,orderId:order,stripeSessionId:'',stripeMode:config.mode,status:'CHECKOUT_PENDING',selectedItemCodes:codes[0],selectedItemNames:item.itemName,subtotalCents:total,taxCents:0,expectedAmountCents:total,studentName:student,studentGrade:grade,parentName:parent,parentEmail:email,phone:phone,lastError:''};
+    const attempt={createdAt:now,updatedAt:now,programCode:PROGRAM_CODE,orderId:order,stripeSessionId:'',stripeMode:config.mode,status:'CHECKOUT_PENDING',selectedItemCodes:codes[0],selectedItemNames:item.itemName,subtotalCents:subtotal,taxCents:taxCents,expectedAmountCents:total,studentName:student,studentGrade:grade,parentName:parent,parentEmail:email,phone:phone,lastError:''};
     write_(attempts,ATTEMPT_HEADERS,attempt); const row=attempts.getLastRow();
     try {
       const session=stripe_('post','/checkout/sessions',{mode:'payment',expires_at:String(Math.floor(Date.now()/1000)+1800),success_url:success+(success.indexOf('?')<0?'?':'&')+'session_id={CHECKOUT_SESSION_ID}',cancel_url:cancel,customer_email:email,'line_items[0][price_data][currency]':'cad','line_items[0][price_data][product_data][name]':String(item.itemName),'line_items[0][price_data][unit_amount]':String(total),'line_items[0][quantity]':'1','metadata[programCode]':PROGRAM_CODE,'metadata[orderId]':order});
