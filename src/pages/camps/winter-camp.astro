@@ -4,9 +4,9 @@ import SiteHeader from '../../components/SiteHeader.astro';
 import SiteFooter from '../../components/SiteFooter.astro';
 import RegistrationDiscount from '../../components/RegistrationDiscount.astro';
 import { Image } from 'astro:assets';
-import winterHero from '../../assets/camps/winter-camp-hero.png';
-import winterClay from '../../assets/camps/winter-camp-clay.png';
-import winterPrinting from '../../assets/camps/winter-camp-3d-printing.png';
+import winterHero from '../../assets/camps/winter-decorating-christmas-tree.png';
+import winterClay from '../../assets/camps/winter-classroom-craft-workshop.png';
+import winterPrinting from '../../assets/camps/winter-santa-paper-plate-crafts.png';
 import { winterCamp, winterCampEmail, winterCampCheckout } from '../../data/winter-camp';
 import '../../styles/winter-camp-availability.css';
 
@@ -34,13 +34,13 @@ const money = (cents: number) => new Intl.NumberFormat('en-CA', { style: 'curren
           </div>
           <div class="camps-hero-visual" aria-label="Creative Winter Camp activities">
             <figure class="camps-hero-main">
-              <Image src={winterHero} alt="Children making paper snowflakes and painting winter ornaments at a craft table" widths={[480, 800, 1200]} sizes="(max-width: 780px) 90vw, 45vw" format="webp" quality={80} loading="eager" fetchpriority="high" />
+              <Image src={winterHero} alt="Children decorating a Christmas tree" widths={[480, 800, 1200]} sizes="(max-width: 780px) 90vw, 45vw" format="webp" quality={80} loading="eager" fetchpriority="high" />
             </figure>
             <figure class="camps-hero-small">
-              <Image src={winterClay} alt="Children shaping clay stars and a small winter tree with an instructor" widths={[240, 480, 640]} sizes="(max-width: 560px) 130px, 200px" format="webp" quality={80} loading="eager" />
+              <Image src={winterClay} alt="Children creating crafts at a winter classroom workshop" widths={[240, 480, 640]} sizes="(max-width: 560px) 130px, 200px" format="webp" quality={80} loading="eager" />
             </figure>
             <figure class="camps-hero-small winter-hero-printing">
-              <Image src={winterPrinting} alt="Two children and an instructor watching a winter star inside an enclosed 3D printer" widths={[240, 480, 640]} sizes="(max-width: 560px) 130px, 170px" format="webp" quality={80} loading="eager" />
+              <Image src={winterPrinting} alt="Children making Santa paper plate crafts" widths={[240, 480, 640]} sizes="(max-width: 560px) 130px, 170px" format="webp" quality={80} loading="eager" />
             </figure>
             <span aria-hidden="true">&#10022;</span>
           </div>
