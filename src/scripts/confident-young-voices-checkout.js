@@ -1,5 +1,6 @@
 const endpoint = 'https://script.google.com/macros/s/AKfycbxKXAVsu9JOKM-6U-P5o-15dm4QAjKIFuN1eLdBg5fSx4lvnU7TJ-vxoNI5qFHdnnnmhQ/exec';
 const programCode = 'winter_2027_confident_young_voices';
+const checkoutEnabled = false;
 const form = document.querySelector('[data-voices-form]');
 const status = document.querySelector('[data-voices-status]');
 const button = form.querySelector('button[type="submit"]');
@@ -16,6 +17,7 @@ async function post(data) {
 }
 form.addEventListener('submit', async (event) => {
   event.preventDefault();
+  if (!checkoutEnabled) return;
   if (!form.reportValidity()) return;
   const fields = new FormData(form);
   button.disabled = true; status.textContent = 'Preparing secure payment…';
@@ -26,7 +28,7 @@ form.addEventListener('submit', async (event) => {
     const url = new URL(result.checkoutUrl);
     if (url.protocol !== 'https:' || url.hostname !== 'checkout.stripe.com') throw new Error('Invalid payment address.');
     location.assign(url.href);
-  } catch (error) { status.textContent = error.message || 'Unable to start checkout. Please try again.'; button.disabled = false; }
+  } catch (error) { status.textContent = error.message || 'Unable to start checkout. Please try again.'; button.disabled = !checkoutEnabled; }
 });
 const params = new URLSearchParams(location.search);
 if (params.get('checkout') === 'cancelled') status.textContent = 'Checkout was cancelled. You can try again when you are ready.';
@@ -35,5 +37,5 @@ if (sessionId) {
   status.textContent = 'Checking your payment…'; button.disabled = true;
   post({ action: 'verifyCheckoutSession', stripeSessionId: sessionId }).then((result) => {
     status.textContent = result.success && result.paymentStatus === 'paid' ? 'Payment verified. Your registration has been received.' : 'Payment has not been confirmed. Please contact the studio if you need help.';
-  }).catch(() => { status.textContent = 'We could not verify your payment yet. Please contact the studio.'; }).finally(() => { button.disabled = false; });
+  }).catch(() => { status.textContent = 'We could not verify your payment yet. Please contact the studio.'; }).finally(() => { button.disabled = !checkoutEnabled; });
 }

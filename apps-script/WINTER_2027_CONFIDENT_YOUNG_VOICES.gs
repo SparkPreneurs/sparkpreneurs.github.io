@@ -55,6 +55,20 @@ function stripe_(method,path,payload) {
   return JSON.parse(response.getContentText());
 }
 function authorizeRequiredServices() { sheet_('Products').getRange(1,1).getValue(); stripe_('get','/checkout/sessions?limit=1'); return 'Spreadsheet and Stripe access confirmed for ' + mode_() + ' mode.'; }
+function diagnoseStripeSettings() {
+  const properties = PropertiesService.getScriptProperties();
+  const mode = properties.getProperty('STRIPE_MODE');
+  const key = properties.getProperty('STRIPE_SECRET_KEY_LIVE') || '';
+  console.log(JSON.stringify({modeIsLive:mode==='live',livePropertyExists:key.length>0,liveKeyHasExpectedPrefix:key.indexOf('sk_live_')===0,hasExtraWhitespace:key!==key.trim(),livePrefixPosition:key.indexOf('sk_live_'),looksLikeTestKey:key.indexOf('sk_test_')===0,looksLikePublishableKey:key.indexOf('pk_live_')===0,looksLikeRestrictedKey:key.indexOf('rk_live_')===0,containsPropertyName:key.indexOf('STRIPE_SECRET_KEY_LIVE')!==-1}));
+}
+// Reports only non-sensitive formatting facts about this program's latest session.
+function diagnoseLatestCheckout() {
+  const sessions = stripe_('get','/checkout/sessions?limit=20').data || [];
+  const session = sessions.find(function(s) { return s.metadata && s.metadata.programCode === PROGRAM_CODE; });
+  if (!session) { console.log('No matching checkout session found.'); return; }
+  const id = String(session.id || ''), url = String(session.url || ''), mode = mode_();
+  console.log(JSON.stringify({mode:mode,idHasExpectedPrefix:id.indexOf('cs_'+mode+'_')===0,idMatchesFormat:/^cs_(test|live)_[A-Za-z0-9]+$/.test(id),urlHost:(url.match(/^https:\/\/([^/]+)/)||[])[1] || '(missing)',status:session.status,paymentStatus:session.payment_status,amount:session.amount_total,currency:session.currency}));
+}
 function text_(value,label,max) { const s = String(value || '').trim(); if (!s || s.length > max || /[\r\n]/.test(s)) fail_('Please check ' + label + '.'); return s; }
 function safe_(value) { const s = String(value == null ? '' : value); return /^[\s]*[=+\-@]/.test(s) ? "'" + s : s; }
 function record_(row,headers) { const o = {}; headers.forEach(function(h,i){o[h]=row[i];}); return o; }
